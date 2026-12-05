@@ -72,4 +72,55 @@ final class ChromaExtractorTests: XCTestCase {
         let count = waves.map(\.count).min() ?? 0
         return (0..<count).map { index in waves.reduce(0) { $0 + $1[index] } }
     }
+
+    // MARK: - Gating (indices are semitones above C2)
+
+    private static let binCount = ChromaExtractor.octaveRange.count * 12
+
+    private func bins(_ values: [Int: Double]) -> [Double] {
+        (0..<Self.binCount).map { values[$0] ?? 0 }
+    }
+
+    func test_leakageGateDropsLowRegisterBinsBesideALouderNeighbour() {
+        // F2 (index 5) bleeding into F#2 (index 6), which is only ~5 Hz away.
+        let gated = ChromaExtractor.gatingLeakage(bins([5: 1.0, 6: 0.6]), referencePitch: 440, resolution: 10.77)
+
+        XCTAssertEqual(gated[5], 1.0)
+        XCTAssertEqual(gated[6], 0)
+    }
+
+    func test_leakageGateLeavesResolvableRegisterAlone() {
+        // B4 / C5 (indices 35, 36) are ~30 Hz apart: both are real notes.
+        let gated = ChromaExtractor.gatingLeakage(bins([35: 1.0, 36: 0.6]), referencePitch: 440, resolution: 10.77)
+
+        XCTAssertEqual(gated[36], 0.6)
+    }
+
+    func test_harmonicGateDropsThirdHarmonicPhantomOfALowerNote() {
+        // C3 (12) with its octave C4 (24) rings a G4 (31) overtone with no G below it.
+        let gated = ChromaExtractor.gatingHarmonics(bins([12: 0.4, 24: 0.9, 31: 0.4]))
+
+        XCTAssertEqual(gated[31], 0)
+        XCTAssertEqual(gated[24], 0.9)
+    }
+
+    func test_harmonicGateKeepsAPhantomPositionNoteThatIsLoudEnoughToBePlayed() {
+        let gated = ChromaExtractor.gatingHarmonics(bins([12: 0.4, 24: 0.9, 31: 0.8]))
+
+        XCTAssertEqual(gated[31], 0.8)
+    }
+
+    func test_harmonicGateKeepsANoteSupportedByItsOwnOctaveBelow() {
+        // G2 (7) -> D4 (26) is also the octave of a played D3 (14).
+        let gated = ChromaExtractor.gatingHarmonics(bins([7: 0.4, 19: 0.9, 14: 0.35, 26: 0.4]))
+
+        XCTAssertEqual(gated[26], 0.4)
+    }
+
+    func test_harmonicGateIgnoresAnOctaveWithNoFundamentalBelowIt() {
+        // A lone C3 (12) must not imply a silent C2 (0) whose "overtone" would be a real G3 (19).
+        let gated = ChromaExtractor.gatingHarmonics(bins([12: 1.0, 19: 0.3]))
+
+        XCTAssertEqual(gated[19], 0.3)
+    }
 }

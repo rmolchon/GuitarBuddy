@@ -82,10 +82,10 @@ final class SyntheticInstrumentDSPTests: XCTestCase {
     }
 
     /// A different timbre and unseen voicings are held to a recognition *rate*, not perfection:
-    /// remaining misses are overtone phantoms on F-shaped chords (C3's 3rd harmonic is G, A3's is E),
-    /// which a per-frame chroma can't fully separate from played notes. The segmenter's debounce
-    /// absorbs isolated bad frames; this guards against regressing the overall rate.
-    private let minimumRecognitionRate = 0.8
+    /// remaining misses are mostly an F barre's C3 ringing a G4 overtone, which a per-frame chroma can't
+    /// fully separate from a played G. Harmonic and leakage gating raised the worst bucket from 29/36
+    /// to 33/36; the segmenter's debounce absorbs isolated bad frames.
+    private let minimumRecognitionRate = 0.9
 
     func test_chordsAreMostlyRecognizedWithABrighterFasterDecayingTimbre() {
         let rate = recognitionRate(openChords, wound: .brightWoundString, plain: .brightPlainString)
