@@ -51,6 +51,8 @@ jobs:
       - name: Coverage summary
         if: always()
         run: xcrun xccov view --report build/unit.xcresult | head -60
+      - name: Enforce Core coverage
+        run: .github/scripts/check-core-coverage.sh build/unit.xcresult 80
       - name: Upload result bundle
         if: always()
         uses: actions/upload-artifact@v4
