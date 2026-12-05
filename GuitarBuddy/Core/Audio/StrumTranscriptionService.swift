@@ -14,19 +14,13 @@ final class StrumTranscriptionService: AudioTranscriptionService {
 
     func transcribe(audioSource: AudioSource) -> AsyncThrowingStream<TranscriptionEvent, Error> {
         let audioEngineController = makeAudioEngineController()
-        let segmenter = StrumSegmenter()
-        let referencePitch = referencePitch
+        let processor = StrumFrameProcessor(referencePitch: referencePitch)
         return AudioTranscriptionStreamBuilder.makeStream(
             audioEngineController: audioEngineController,
             rawStream: { $0.frameStream },
             logger: AppLogger.transcribe
         ) { frame in
-            let activePitchClasses = ChromaExtractor.activePitchClasses(
-                from: frame.samples,
-                sampleRate: frame.sampleRate,
-                referencePitch: referencePitch
-            )
-            return segmenter.process(activePitchClasses: activePitchClasses)
+            processor.process(frame)
         }
     }
 }

@@ -151,6 +151,19 @@ final class SyntheticInstrumentDSPTests: XCTestCase {
         ])
     }
 
+    func test_sameChordStrummedTwiceWhileRingingProducesTwoEvents() {
+        // Arrange: two C strums 0.6 s apart with no silence, so the first is still ringing.
+        guard let cMajor = openChords.first(where: { $0.name == "C major" }) else { return XCTFail("missing C major") }
+        let strum = SyntheticInstrument.strum(frequencies: cMajor.frequencies, duration: 0.6)
+        let processor = StrumFrameProcessor()
+        // Act
+        let events = SyntheticInstrument.frames(of: strum + strum).compactMap {
+            processor.process(AudioFrame(samples: $0, sampleRate: sampleRate))
+        }
+        // Assert
+        XCTAssertEqual(events, [.chord(cMajor.expected), .chord(cMajor.expected)])
+    }
+
     // MARK: - Humming
 
     private struct HummedNote {
