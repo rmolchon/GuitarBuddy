@@ -42,4 +42,38 @@ final class TunerGaugeViewTests: XCTestCase {
         XCTAssertEqual(TunerGaugeView.accessibilityDescription(noteLabel: "A2", cents: 12.4), "A2, 12 cents sharp")
         XCTAssertEqual(TunerGaugeView.accessibilityDescription(noteLabel: "E2", cents: -30), "E2, 30 cents flat")
     }
+
+    // MARK: - Gauge geometry (the coloured band must agree with the colour tiers)
+
+    func test_needleAngleScalesLinearlyWithCents() {
+        XCTAssertEqual(TunerGaugeView.needleAngleDegrees(forCents: 0), 0, accuracy: 0.001)
+        XCTAssertEqual(TunerGaugeView.needleAngleDegrees(forCents: 50), TunerGaugeView.sweepDegrees, accuracy: 0.001)
+        XCTAssertEqual(TunerGaugeView.needleAngleDegrees(forCents: -25), -TunerGaugeView.sweepDegrees / 2, accuracy: 0.001)
+    }
+
+    func test_needleAngleClampsBeyondRange() {
+        XCTAssertEqual(TunerGaugeView.needleAngleDegrees(forCents: 80), TunerGaugeView.sweepDegrees, accuracy: 0.001)
+        XCTAssertEqual(TunerGaugeView.needleAngleDegrees(forCents: -80), -TunerGaugeView.sweepDegrees, accuracy: 0.001)
+    }
+
+    func test_greenBandEdgeMatchesNeedleAngleAtInTuneThreshold() {
+        XCTAssertEqual(
+            TunerGaugeView.greenBandHalfSweepDegrees,
+            TunerGaugeView.needleAngleDegrees(forCents: TunerGaugeView.inTuneCents),
+            accuracy: 0.001
+        )
+    }
+
+    func test_orangeBandEdgeMatchesNeedleAngleAtCloseThreshold() {
+        XCTAssertEqual(
+            TunerGaugeView.orangeBandHalfSweepDegrees,
+            TunerGaugeView.needleAngleDegrees(forCents: TunerGaugeView.closeCents),
+            accuracy: 0.001
+        )
+    }
+
+    func test_bandsAreNestedWithinTheGuideArc() {
+        XCTAssertLessThan(TunerGaugeView.greenBandHalfSweepDegrees, TunerGaugeView.orangeBandHalfSweepDegrees)
+        XCTAssertLessThan(TunerGaugeView.orangeBandHalfSweepDegrees, TunerGaugeView.sweepDegrees)
+    }
 }

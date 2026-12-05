@@ -8,12 +8,22 @@ struct TunerGaugeView: View {
     let nextNeighborLabel: String
     let cents: Double?
 
-    private let centsRange: ClosedRange<Double> = -50...50
-    private let sweepDegrees: Double = 65
-    private let bandSweepDegrees: Double = 32
+    private static let centsRange: ClosedRange<Double> = -50...50
+    /// Needle travel (from vertical) at the edge of `centsRange`.
+    static let sweepDegrees: Double = 65
     /// Cents offsets at which the needle/readout change colour; shared with `TunerView`.
     static let inTuneCents: Double = 5
     static let closeCents: Double = 20
+
+    /// The coloured band is derived from the same cents-to-angle mapping as the needle, so a
+    /// needle that turns green is always inside the green band (and likewise orange).
+    static var greenBandHalfSweepDegrees: Double { needleAngleDegrees(forCents: inTuneCents) }
+    static var orangeBandHalfSweepDegrees: Double { needleAngleDegrees(forCents: closeCents) }
+
+    static func needleAngleDegrees(forCents cents: Double) -> Double {
+        let clamped = min(max(cents, centsRange.lowerBound), centsRange.upperBound)
+        return (clamped / centsRange.upperBound) * sweepDegrees
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -23,8 +33,8 @@ struct TunerGaugeView: View {
             ZStack {
                 guideArc(center: center, radius: radius)
                 colorBand(center: center, radius: radius)
-                neighborLabel(previousNeighborLabel, angle: -sweepDegrees, center: center, radius: radius)
-                neighborLabel(nextNeighborLabel, angle: sweepDegrees, center: center, radius: radius)
+                neighborLabel(previousNeighborLabel, angle: -Self.sweepDegrees, center: center, radius: radius)
+                neighborLabel(nextNeighborLabel, angle: Self.sweepDegrees, center: center, radius: radius)
                 topLabel(center: center, radius: radius)
                 needle(center: center, radius: radius)
                 pivot(center: center)
@@ -37,20 +47,26 @@ struct TunerGaugeView: View {
     }
 
     private func guideArc(center: CGPoint, radius: CGFloat) -> some View {
-        arcPath(center: center, radius: radius, fromDegrees: -sweepDegrees, toDegrees: sweepDegrees)
+        arcPath(center: center, radius: radius, fromDegrees: -Self.sweepDegrees, toDegrees: Self.sweepDegrees)
             .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 2, lineCap: .round))
     }
 
     private func colorBand(center: CGPoint, radius: CGFloat) -> some View {
-        let greenHalfSweep = bandSweepDegrees * (Self.inTuneCents / centsRange.upperBound)
+        let green = Self.greenBandHalfSweepDegrees
+        let orange = Self.orangeBandHalfSweepDegrees
+        let full = Self.sweepDegrees
         return ZStack {
-            arcPath(center: center, radius: radius, fromDegrees: -bandSweepDegrees, toDegrees: -greenHalfSweep)
-                .stroke(Color.orange, style: StrokeStyle(lineWidth: 6, lineCap: .butt))
-            arcPath(center: center, radius: radius, fromDegrees: greenHalfSweep, toDegrees: bandSweepDegrees)
-                .stroke(Color.orange, style: StrokeStyle(lineWidth: 6, lineCap: .butt))
-            arcPath(center: center, radius: radius, fromDegrees: -greenHalfSweep, toDegrees: greenHalfSweep)
-                .stroke(Color.green, style: StrokeStyle(lineWidth: 6, lineCap: .butt))
+            bandSegment(-full, -orange, .red, center: center, radius: radius)
+            bandSegment(orange, full, .red, center: center, radius: radius)
+            bandSegment(-orange, -green, .orange, center: center, radius: radius)
+            bandSegment(green, orange, .orange, center: center, radius: radius)
+            bandSegment(-green, green, .green, center: center, radius: radius)
         }
+    }
+
+    private func bandSegment(_ from: Double, _ to: Double, _ color: Color, center: CGPoint, radius: CGFloat) -> some View {
+        arcPath(center: center, radius: radius, fromDegrees: from, toDegrees: to)
+            .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .butt))
     }
 
     private func arcPath(center: CGPoint, radius: CGFloat, fromDegrees: Double, toDegrees: Double) -> Path {
@@ -97,8 +113,7 @@ struct TunerGaugeView: View {
 
     private var needleAngleDegrees: Double {
         guard let cents else { return 0 }
-        let clamped = min(max(cents, centsRange.lowerBound), centsRange.upperBound)
-        return (clamped / centsRange.upperBound) * sweepDegrees
+        return Self.needleAngleDegrees(forCents: cents)
     }
 
     private var needleColor: Color {
