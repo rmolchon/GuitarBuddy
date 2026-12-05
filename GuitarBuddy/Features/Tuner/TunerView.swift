@@ -42,6 +42,7 @@ struct TunerView: View {
         .onAppear { viewModel.start() }
         .onDisappear { viewModel.stop() }
         .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
+        .keepsScreenAwake(while: viewModel.isListening, holder: "tuner")
         .sensoryFeedback(.success, trigger: TunerGaugeView.isInTune(cents: viewModel.centsOffsetFromClosestString)) { _, isInTune in
             isInTune
         }

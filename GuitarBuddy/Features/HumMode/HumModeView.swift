@@ -43,6 +43,7 @@ struct HumModeView: View {
         .navigationTitle("Hum Mode")
         .onDisappear { viewModel.stop() }
         .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
+        .keepsScreenAwake(while: viewModel.isListening, holder: "humMode")
         .onChange(of: viewModel.notes.count) { oldCount, newCount in
             guard newCount > oldCount, let latest = viewModel.notes.last else { return }
             AccessibilityNotification.Announcement(Self.announcement(for: latest)).post()

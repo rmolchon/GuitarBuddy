@@ -43,6 +43,7 @@ struct TranscribeView: View {
         .navigationTitle("Transcribe")
         .onDisappear { viewModel.stop() }
         .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
+        .keepsScreenAwake(while: viewModel.isListening, holder: "transcribe")
         .onChange(of: viewModel.chords.count) { oldCount, newCount in
             guard newCount > oldCount, let latest = viewModel.chords.last else { return }
             AccessibilityNotification.Announcement(Self.announcement(for: latest)).post()
