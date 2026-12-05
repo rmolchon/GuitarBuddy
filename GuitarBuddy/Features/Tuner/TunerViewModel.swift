@@ -117,7 +117,7 @@ final class TunerViewModel {
 
     private func report(_ error: Error) {
         errorMessage = error.localizedDescription
-        errorRecovery = (error as? AudioEngineControllerError)?.recovery ?? .retry
+        errorRecovery = AudioRecovery(for: error)
     }
 
     private func scaledTargetFrequency(at index: Int) -> Double {

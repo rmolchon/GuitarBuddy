@@ -2,8 +2,6 @@ import SwiftUI
 
 struct TunerView: View {
     @State private var viewModel = TunerViewModel()
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .largeTitle) private var readoutSize: CGFloat = 64
 
     var body: some View {
@@ -29,9 +27,12 @@ struct TunerView: View {
             }
 
             if let errorMessage = viewModel.errorMessage {
-                TunerErrorView(message: errorMessage, recovery: viewModel.errorRecovery ?? .retry) {
-                    performRecovery(viewModel.errorRecovery ?? .retry)
-                }
+                AudioErrorView(
+                    message: errorMessage,
+                    recovery: viewModel.errorRecovery ?? .retry,
+                    actionIdentifier: "tunerErrorAction",
+                    retry: viewModel.retry
+                )
             }
 
             Spacer()
@@ -40,25 +41,9 @@ struct TunerView: View {
         .navigationTitle("Tuner")
         .onAppear { viewModel.start() }
         .onDisappear { viewModel.stop() }
-        .onChange(of: scenePhase) { _, phase in
-            // Coming back from Settings after granting the mic: resume without a manual tap.
-            if phase == .active, viewModel.errorRecovery == .openSettings {
-                viewModel.retry()
-            }
-        }
+        .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
         .sensoryFeedback(.success, trigger: TunerGaugeView.isInTune(cents: viewModel.centsOffsetFromClosestString)) { _, isInTune in
             isInTune
-        }
-    }
-
-    private func performRecovery(_ recovery: AudioRecovery) {
-        switch recovery {
-        case .retry:
-            viewModel.retry()
-        case .openSettings:
-            if let url = URL(string: UIApplication.openSettingsURLString) {
-                openURL(url)
-            }
         }
     }
 

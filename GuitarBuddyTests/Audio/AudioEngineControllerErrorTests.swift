@@ -14,4 +14,14 @@ final class AudioEngineControllerErrorTests: XCTestCase {
     func test_interruptionCopyDoesNotReferenceAStartButTheTunerLacks() {
         XCTAssertFalse(AudioEngineControllerError.interrupted.errorDescription?.contains("Tap Start") ?? true)
     }
+
+    func test_recoveryForArbitraryErrorDefaultsToRetry() {
+        XCTAssertEqual(AudioRecovery(for: URLError(.unknown)), .retry)
+        XCTAssertEqual(AudioRecovery(for: AudioEngineControllerError.permissionDenied), .openSettings)
+    }
+
+    func test_errorViewActionTitleMatchesRecovery() {
+        XCTAssertEqual(AudioErrorView.actionTitle(for: .openSettings), "Open Settings")
+        XCTAssertEqual(AudioErrorView.actionTitle(for: .retry), "Try Again")
+    }
 }

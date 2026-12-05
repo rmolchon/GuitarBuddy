@@ -16,3 +16,10 @@ extension AudioEngineControllerError {
         }
     }
 }
+
+extension AudioRecovery {
+    /// The recovery for any error surfaced by an audio session; unknown errors are treated as transient.
+    init(for error: Error) {
+        self = (error as? AudioEngineControllerError)?.recovery ?? .retry
+    }
+}

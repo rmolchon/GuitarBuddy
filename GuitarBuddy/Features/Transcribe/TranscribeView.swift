@@ -23,9 +23,12 @@ struct TranscribeView: View {
             ChordHistoryView(chords: viewModel.chords)
 
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                AudioErrorView(
+                    message: errorMessage,
+                    recovery: viewModel.errorRecovery ?? .retry,
+                    actionIdentifier: "transcribeErrorAction",
+                    retry: viewModel.retry
+                )
             }
 
             if !viewModel.chords.isEmpty {
@@ -39,6 +42,7 @@ struct TranscribeView: View {
         .padding()
         .navigationTitle("Transcribe")
         .onDisappear { viewModel.stop() }
+        .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
         .onChange(of: viewModel.chords.count) { oldCount, newCount in
             guard newCount > oldCount, let latest = viewModel.chords.last else { return }
             AccessibilityNotification.Announcement(Self.announcement(for: latest)).post()

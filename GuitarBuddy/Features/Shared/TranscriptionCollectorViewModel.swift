@@ -18,6 +18,8 @@ class TranscriptionCollectorViewModel<Output> {
 
     private(set) var isListening = false
     private(set) var errorMessage: String?
+    /// What the user can do about `errorMessage`; nil when there is no error.
+    private(set) var errorRecovery: AudioRecovery?
     private(set) var items: [Output] = []
 
     init(
@@ -34,6 +36,7 @@ class TranscriptionCollectorViewModel<Output> {
         guard !isListening else { return }
         isListening = true
         errorMessage = nil
+        errorRecovery = nil
         let stream = transcriptionService.transcribe(audioSource: .microphone)
         transcriptionTask = Task { [weak self] in
             guard let self else { return }
@@ -46,6 +49,7 @@ class TranscriptionCollectorViewModel<Output> {
             } catch {
                 self.logger.error("Transcription stream failed: \(error.localizedDescription, privacy: .public)")
                 self.errorMessage = error.localizedDescription
+                self.errorRecovery = AudioRecovery(for: error)
             }
         }
     }
@@ -54,6 +58,12 @@ class TranscriptionCollectorViewModel<Output> {
         transcriptionTask?.cancel()
         transcriptionTask = nil
         isListening = false
+    }
+
+    /// Stops any session and starts a fresh one, clearing the previous error.
+    func retry() {
+        stop()
+        start()
     }
 
     func clear() {
