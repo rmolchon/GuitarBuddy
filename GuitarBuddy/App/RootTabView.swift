@@ -41,6 +41,16 @@ struct RootTabView: View {
 
     @ToolbarContentBuilder
     private var appearanceToolbarItem: some ToolbarContent {
+        #if DEBUG
+        ToolbarItem(placement: .topBarLeading) {
+            NavigationLink {
+                FixtureRecorderView()
+            } label: {
+                Image(systemName: "record.circle")
+            }
+            .accessibilityLabel("Record test fixture")
+        }
+        #endif
         ToolbarItem(placement: .topBarTrailing) {
             Picker(selection: $appearanceMode) {
                 ForEach(AppearanceMode.allCases, id: \.self) { mode in

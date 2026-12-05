@@ -34,7 +34,7 @@ struct AudioErrorView: View {
         .accessibilityElement(children: .contain)
     }
 
-    static func actionTitle(for recovery: AudioRecovery) -> String {
+    nonisolated static func actionTitle(for recovery: AudioRecovery) -> String {
         switch recovery {
         case .openSettings: return "Open Settings"
         case .retry: return "Try Again"

@@ -35,6 +35,11 @@ targets:
     platform: iOS
     sources:
       - path: GuitarBuddyTests
+        excludes:
+          - Fixtures
+      - path: GuitarBuddyTests/Fixtures
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: GuitarBuddy
     settings:
