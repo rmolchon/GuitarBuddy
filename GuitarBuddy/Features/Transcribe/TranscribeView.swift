@@ -3,6 +3,8 @@ import SwiftUI
 struct TranscribeView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 48
     @State private var viewModel = TranscribeViewModel()
+    /// Hands the transcribed chords to Key Finder (and switches to it).
+    var onFindKey: ([Chord]) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -32,9 +34,18 @@ struct TranscribeView: View {
             }
 
             if !viewModel.chords.isEmpty {
-                Button("Clear", role: .destructive, action: viewModel.clear)
+                HStack(spacing: 16) {
+                    Button("Find Key") {
+                        viewModel.stop()
+                        onFindKey(viewModel.chords)
+                    }
                     .font(.footnote)
-                    .accessibilityIdentifier("clearTranscribeChordsButton")
+                    .accessibilityIdentifier("findKeyFromTranscriptionButton")
+
+                    Button("Clear", role: .destructive, action: viewModel.clear)
+                        .font(.footnote)
+                        .accessibilityIdentifier("clearTranscribeChordsButton")
+                }
             }
 
             Spacer()

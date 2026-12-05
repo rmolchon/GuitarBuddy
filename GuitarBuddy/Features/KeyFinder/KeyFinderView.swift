@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct KeyFinderView: View {
-    @State private var viewModel = KeyFinderViewModel()
+    @Bindable var viewModel: KeyFinderViewModel
 
     var body: some View {
         ScrollView {
@@ -15,7 +15,7 @@ struct KeyFinderView: View {
                 ChordSequenceView(chords: viewModel.chords, onRemove: viewModel.removeChord)
 
                 if !viewModel.chords.isEmpty {
-                    KeyResultView(result: viewModel.result)
+                    KeyResultView(result: viewModel.result, alternatives: viewModel.alternativeKeys)
 
                     HStack(spacing: 16) {
                         Button(viewModel.isPlaying ? "Playing…" : "Play") {
@@ -48,6 +48,6 @@ struct KeyFinderView: View {
 
 #Preview {
     NavigationStack {
-        KeyFinderView()
+        KeyFinderView(viewModel: KeyFinderViewModel())
     }
 }

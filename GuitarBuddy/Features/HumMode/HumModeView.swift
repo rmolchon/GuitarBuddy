@@ -22,6 +22,12 @@ struct HumModeView: View {
 
             HumNoteHistoryView(notes: viewModel.notes)
 
+            if let key = viewModel.likelyKey {
+                Text("Likely key: \(key.name)")
+                    .font(.headline)
+                    .accessibilityIdentifier("humLikelyKey")
+            }
+
             if let errorMessage = viewModel.errorMessage {
                 AudioErrorView(
                     message: errorMessage,

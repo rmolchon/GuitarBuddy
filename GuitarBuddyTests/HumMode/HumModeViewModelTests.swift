@@ -77,6 +77,30 @@ final class HumModeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.notes.first?.pitchClass, .g)
     }
 
+    func test_likelyKeyNeedsEnoughNotes() async {
+        // Arrange
+        let fake = FakeAudioTranscriptionService()
+        fake.eventsToYield = [.c, .e].map { .note(DetectedNote(pitchClass: $0, octave: 4, cents: 0)) }
+        let viewModel = HumModeViewModel(transcriptionService: fake)
+        // Act
+        viewModel.start()
+        await waitUntil { viewModel.notes.count == 2 }
+        // Assert
+        XCTAssertNil(viewModel.likelyKey)
+    }
+
+    func test_likelyKeyComesFromHummedNotes() async {
+        let fake = FakeAudioTranscriptionService()
+        let melody: [PitchClass] = [.c, .e, .g, .f, .d, .c]
+        fake.eventsToYield = melody.map { .note(DetectedNote(pitchClass: $0, octave: 4, cents: 0)) }
+        let viewModel = HumModeViewModel(transcriptionService: fake)
+
+        viewModel.start()
+        await waitUntil { viewModel.notes.count == melody.count }
+
+        XCTAssertEqual(viewModel.likelyKey, MusicalKey(tonic: .c))
+    }
+
     func test_clearRemovesAllCollectedNotes() async {
         // Arrange
         let fake = FakeAudioTranscriptionService()
