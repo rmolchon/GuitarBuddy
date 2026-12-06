@@ -132,4 +132,13 @@ final class ChordTests: XCTestCase {
             XCTAssertEqual(chord?.displayName, symbol, "round-trip failed for \(symbol)")
         }
     }
+
+    func test_everyChordsDisplayNameParsesBackToTheSameChord() {
+        for root in PitchClass.allCases {
+            for quality in ChordQuality.allCases {
+                let chord = Chord(root: root, quality: quality)
+                XCTAssertEqual(Chord.parse(chord.displayName), chord, chord.displayName)
+            }
+        }
+    }
 }

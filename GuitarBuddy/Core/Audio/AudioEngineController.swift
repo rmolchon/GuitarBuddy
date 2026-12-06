@@ -13,7 +13,7 @@ enum AudioEngineControllerError: LocalizedError, Equatable {
         case .permissionDenied:
             return "Microphone access is denied. Enable it for GuitarBuddy in Settings > Privacy & Security > Microphone."
         case .interrupted:
-            return "Audio was interrupted (a call, another app, or a headset change). Tap Start to resume."
+            return "Audio was interrupted (a call, another app, or a headset change). Start listening again to resume."
         }
     }
 }

@@ -16,6 +16,8 @@ final class TunerViewModel {
     private(set) var isListening = false
     private(set) var isStarting = false
     private(set) var errorMessage: String?
+    /// What the user can do about `errorMessage`; nil when there is no error.
+    private(set) var errorRecovery: AudioRecovery?
     private(set) var lastDetectedFrequency: Double?
 
     /// Stored (not computed over `UserDefaults`) so `@Observable` tracks it; persisted on change.
@@ -58,7 +60,7 @@ final class TunerViewModel {
     func start() {
         guard !isListening, !isStarting else { return }
         isStarting = true
-        errorMessage = nil
+        clearError()
         smoother = PitchSmoother()
         let audioEngineController = makeAudioEngineController()
         self.audioEngineController = audioEngineController
@@ -68,7 +70,7 @@ final class TunerViewModel {
                 try await audioEngineController.start()
             } catch {
                 AppLogger.tuner.error("Failed to start audio engine: \(error.localizedDescription, privacy: .public)")
-                self.errorMessage = error.localizedDescription
+                self.report(error)
                 self.isStarting = false
                 return
             }
@@ -86,9 +88,15 @@ final class TunerViewModel {
             self.lastDetectedFrequency = nil
             if let terminationError = audioEngineController.terminationError {
                 AppLogger.tuner.warning("Audio session ended: \(terminationError.localizedDescription, privacy: .public)")
-                self.errorMessage = terminationError.localizedDescription
+                self.report(terminationError)
             }
         }
+    }
+
+    /// Stops any session and starts a fresh one, clearing the previous error.
+    func retry() {
+        stop()
+        start()
     }
 
     func stop() {
@@ -100,6 +108,16 @@ final class TunerViewModel {
         isStarting = false
         smoother = PitchSmoother()
         lastDetectedFrequency = nil
+    }
+
+    private func clearError() {
+        errorMessage = nil
+        errorRecovery = nil
+    }
+
+    private func report(_ error: Error) {
+        errorMessage = error.localizedDescription
+        errorRecovery = AudioRecovery(for: error)
     }
 
     private func scaledTargetFrequency(at index: Int) -> Double {

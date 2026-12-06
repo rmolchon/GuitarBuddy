@@ -119,7 +119,34 @@ final class TunerViewModelTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertEqual(viewModel.errorMessage, AudioEngineControllerError.permissionDenied.errorDescription)
+        XCTAssertEqual(viewModel.errorRecovery, .openSettings)
         XCTAssertFalse(viewModel.isListening)
         XCTAssertFalse(viewModel.isStarting)
+    }
+
+    func test_retryClearsPreviousErrorBeforeTryingAgain() async {
+        let viewModel = TunerViewModel(
+            defaults: defaults,
+            makeAudioEngineController: {
+                AudioEngineController(permissionProvider: FakeRecordPermissionProvider(recordPermission: .denied))
+            }
+        )
+        viewModel.start()
+        await waitForError(in: viewModel)
+
+        viewModel.retry()
+
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertNil(viewModel.errorRecovery)
+        XCTAssertTrue(viewModel.isStarting)
+        await waitForError(in: viewModel)
+        XCTAssertEqual(viewModel.errorRecovery, .openSettings)
+    }
+
+    private func waitForError(in viewModel: TunerViewModel) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while viewModel.errorMessage == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 }

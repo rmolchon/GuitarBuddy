@@ -3,9 +3,72 @@ import XCTest
 
 @MainActor
 final class KeyFinderViewModelTests: XCTestCase {
+    /// A throwaway suite per test instance so persistence tests never touch real preferences.
+    private nonisolated let suiteName = "KeyFinderViewModelTests-\(UUID().uuidString)"
+    private lazy var defaults: UserDefaults = {
+        let suite = UserDefaults(suiteName: suiteName) ?? .standard
+        suite.removePersistentDomain(forName: suiteName)
+        return suite
+    }()
+
+    // Swift 6.1 treats this override as nonisolated, so it touches only the nonisolated suite name.
+    override func tearDown() {
+        UserDefaults().removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    // MARK: - Loading and persistence
+
+    func test_loadChordsReplacesTheSequence() {
+        // Arrange
+        let viewModel = KeyFinderViewModel(defaults: defaults)
+        viewModel.selectedRoot = .d
+        viewModel.addChord()
+        // Act
+        viewModel.loadChords([Chord(root: .a, quality: .minor), Chord(root: .f, quality: .major)])
+        // Assert
+        XCTAssertEqual(viewModel.chords.map(\.displayName), ["Am", "F"])
+    }
+
+    func test_chordsPersistAcrossViewModelInstances() {
+        // Arrange
+        let first = KeyFinderViewModel(defaults: defaults)
+        first.loadChords([Chord(root: .g, quality: .dominant7), Chord(root: .c, quality: .major)])
+        first.removeChord(at: 1)
+        // Act
+        let second = KeyFinderViewModel(defaults: defaults)
+        // Assert
+        XCTAssertEqual(second.chords, [Chord(root: .g, quality: .dominant7)])
+    }
+
+    func test_clearRemovesPersistedChords() {
+        let first = KeyFinderViewModel(defaults: defaults)
+        first.loadChords([Chord(root: .e, quality: .minor)])
+
+        first.clear()
+
+        XCTAssertTrue(KeyFinderViewModel(defaults: defaults).chords.isEmpty)
+    }
+
+    func test_corruptPersistedEntriesAreSkipped() {
+        defaults.set(["Am", "not-a-chord", "C"], forKey: KeyFinderViewModel.chordsKey)
+
+        let viewModel = KeyFinderViewModel(defaults: defaults)
+
+        XCTAssertEqual(viewModel.chords.map(\.displayName), ["Am", "C"])
+    }
+
+    func test_alternativeKeysExcludeTheChosenKey() {
+        let viewModel = KeyFinderViewModel(defaults: defaults)
+        viewModel.loadChords([Chord(root: .c, quality: .major), Chord(root: .g, quality: .major)])
+
+        XCTAssertFalse(viewModel.alternativeKeys.contains(viewModel.result.key!))
+        XCTAssertLessThanOrEqual(viewModel.alternativeKeys.count, 2)
+    }
+
     func test_addChordDoesNothingWhenNoRootIsSelected() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
 
         // Act
         viewModel.addChord()
@@ -16,7 +79,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_addChordAppendsChordBuiltFromSelectedRootAndQuality() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
         viewModel.selectedRoot = .a
         viewModel.selectedQuality = .minor
 
@@ -29,7 +92,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_addChordDefaultsToMajorQualityWhenUnchanged() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
         viewModel.selectedRoot = .c
 
         // Act
@@ -41,7 +104,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_addChordResetsSelectionAfterAdding() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
         viewModel.selectedRoot = .g
         viewModel.selectedQuality = .dominant7
 
@@ -55,7 +118,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_addChordAllowsAddingTheSameChordMultipleTimes() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
 
         // Act
         viewModel.selectedRoot = .c
@@ -69,7 +132,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_removeChordAtValidIndexRemovesThatChord() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
         viewModel.selectedRoot = .a
@@ -85,7 +148,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_removeChordAtInvalidIndexDoesNothing() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
 
@@ -98,7 +161,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_clearRemovesAllChordsAndResetsSelection() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
         viewModel.selectedRoot = .a
         viewModel.selectedQuality = .minor
         viewModel.addChord()
@@ -115,7 +178,7 @@ final class KeyFinderViewModelTests: XCTestCase {
 
     func test_resultReflectsCurrentChordsViaKeyFinder() {
         // Arrange
-        let viewModel = KeyFinderViewModel()
+        let viewModel = KeyFinderViewModel(defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
         viewModel.selectedRoot = .a
@@ -136,7 +199,7 @@ final class KeyFinderViewModelTests: XCTestCase {
     func test_playChordsSetsIsPlayingImmediatelyAndPassesTheCurrentChords() async {
         // Arrange
         let fake = FakeChordSequencePlayer()
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
 
@@ -153,7 +216,7 @@ final class KeyFinderViewModelTests: XCTestCase {
     func test_playChordsDoesNothingWhenNoChordsHaveBeenAdded() {
         // Arrange
         let fake = FakeChordSequencePlayer()
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
 
         // Act
         viewModel.playChords()
@@ -166,7 +229,7 @@ final class KeyFinderViewModelTests: XCTestCase {
     func test_playChordsIgnoresARepeatTapWhileAlreadyPlaying() async {
         // Arrange
         let fake = FakeChordSequencePlayer()
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
 
@@ -183,7 +246,7 @@ final class KeyFinderViewModelTests: XCTestCase {
     func test_isPlayingBecomesFalseOncePlaybackCompletes() async {
         // Arrange
         let fake = FakeChordSequencePlayer()
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
 
@@ -199,7 +262,7 @@ final class KeyFinderViewModelTests: XCTestCase {
         // Arrange
         let fake = FakeChordSequencePlayer()
         fake.errorToThrow = ChordPlaybackTestError.engineUnavailable
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
 
@@ -214,7 +277,7 @@ final class KeyFinderViewModelTests: XCTestCase {
     func test_stopPlaybackStopsThePlayerAndResetsIsPlaying() async {
         // Arrange
         let fake = FakeChordSequencePlayer()
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
         viewModel.playChords()
@@ -232,7 +295,7 @@ final class KeyFinderViewModelTests: XCTestCase {
     func test_clearAlsoStopsAnyInProgressPlayback() async {
         // Arrange
         let fake = FakeChordSequencePlayer()
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
         viewModel.playChords()
@@ -251,7 +314,7 @@ final class KeyFinderViewModelTests: XCTestCase {
         // Arrange: start playing, stop before it completes (e.g. a Clear tap mid-playback), then
         // immediately start a second, still-in-flight playback.
         let fake = FakeChordSequencePlayer()
-        let viewModel = KeyFinderViewModel(chordPlayer: fake)
+        let viewModel = KeyFinderViewModel(chordPlayer: fake, defaults: defaults)
         viewModel.selectedRoot = .c
         viewModel.addChord()
         viewModel.playChords()

@@ -75,4 +75,16 @@ final class StrumSegmenterTests: XCTestCase {
             return nil
         }
     }
+
+    func test_onsetReArmsSoTheSameChordStrummedAgainEmitsAgain() {
+        // Arrange: C rings on, then is strummed again without a silent gap.
+        let segmenter = StrumSegmenter()
+        let frames: [(Set<PitchClass>, Bool)] = [
+            (cMajor, true), (cMajor, false), (cMajor, false), (cMajor, true), (cMajor, false)
+        ]
+        // Act
+        let events = frames.compactMap { segmenter.process(activePitchClasses: $0.0, isOnset: $0.1) }
+        // Assert
+        XCTAssertEqual(chords(from: events), [Chord(root: .c, quality: .major), Chord(root: .c, quality: .major)])
+    }
 }

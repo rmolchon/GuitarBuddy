@@ -3,6 +3,8 @@ import SwiftUI
 struct TranscribeView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 48
     @State private var viewModel = TranscribeViewModel()
+    /// Hands the transcribed chords to Key Finder (and switches to it).
+    var onFindKey: ([Chord]) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -23,15 +25,27 @@ struct TranscribeView: View {
             ChordHistoryView(chords: viewModel.chords)
 
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                AudioErrorView(
+                    message: errorMessage,
+                    recovery: viewModel.errorRecovery ?? .retry,
+                    actionIdentifier: "transcribeErrorAction",
+                    retry: viewModel.retry
+                )
             }
 
             if !viewModel.chords.isEmpty {
-                Button("Clear", role: .destructive, action: viewModel.clear)
+                HStack(spacing: 16) {
+                    Button("Find Key") {
+                        viewModel.stop()
+                        onFindKey(viewModel.chords)
+                    }
                     .font(.footnote)
-                    .accessibilityIdentifier("clearTranscribeChordsButton")
+                    .accessibilityIdentifier("findKeyFromTranscriptionButton")
+
+                    Button("Clear", role: .destructive, action: viewModel.clear)
+                        .font(.footnote)
+                        .accessibilityIdentifier("clearTranscribeChordsButton")
+                }
             }
 
             Spacer()
@@ -39,6 +53,8 @@ struct TranscribeView: View {
         .padding()
         .navigationTitle("Transcribe")
         .onDisappear { viewModel.stop() }
+        .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
+        .keepsScreenAwake(while: viewModel.isListening, holder: "transcribe")
         .onChange(of: viewModel.chords.count) { oldCount, newCount in
             guard newCount > oldCount, let latest = viewModel.chords.last else { return }
             AccessibilityNotification.Announcement(Self.announcement(for: latest)).post()

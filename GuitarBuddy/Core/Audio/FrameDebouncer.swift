@@ -37,6 +37,12 @@ final class FrameDebouncer<Value>: @unchecked Sendable {
         return value
     }
 
+    /// Forgets the confirmed value (e.g. on a new strum), so the same value can emit again once
+    /// it has been confirmed afresh.
+    func rearm() {
+        reset()
+    }
+
     private func updateCandidate(with value: Value) {
         if matches(value, candidateValue) {
             candidateStreak += 1

@@ -27,9 +27,12 @@ struct TunerView: View {
             }
 
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                AudioErrorView(
+                    message: errorMessage,
+                    recovery: viewModel.errorRecovery ?? .retry,
+                    actionIdentifier: "tunerErrorAction",
+                    retry: viewModel.retry
+                )
             }
 
             Spacer()
@@ -38,6 +41,8 @@ struct TunerView: View {
         .navigationTitle("Tuner")
         .onAppear { viewModel.start() }
         .onDisappear { viewModel.stop() }
+        .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
+        .keepsScreenAwake(while: viewModel.isListening, holder: "tuner")
         .sensoryFeedback(.success, trigger: TunerGaugeView.isInTune(cents: viewModel.centsOffsetFromClosestString)) { _, isInTune in
             isInTune
         }

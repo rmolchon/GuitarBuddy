@@ -6,10 +6,17 @@ import Observation
 final class KeyFinderViewModel {
     var selectedRoot: PitchClass?
     var selectedQuality: ChordQuality = .major
-    private(set) var chords: [Chord] = []
+    /// Persisted as chord symbols (re-parsed on load) so the progression survives relaunches.
+    private(set) var chords: [Chord] = [] {
+        didSet { defaults.set(chords.map(\.displayName), forKey: Self.chordsKey) }
+    }
     private(set) var isPlaying = false
     private(set) var playbackErrorMessage: String?
 
+    static let chordsKey = "keyFinderChords"
+    private static let alternativeKeyCount = 2
+
+    @ObservationIgnored private let defaults: UserDefaults
     private let chordPlayer: ChordSequencePlaying
     private var playbackTask: Task<Void, Never>?
     private var currentPlaybackID: UUID?
@@ -18,8 +25,28 @@ final class KeyFinderViewModel {
         KeyFinder.findKey(for: chords)
     }
 
-    init(chordPlayer: ChordSequencePlaying = ChordSequencePlayer()) {
+    /// Other keys the progression fits, best first, excluding the chosen key.
+    var alternativeKeys: [MusicalKey] {
+        KeyFinder.rankedKeys(for: chords, limit: Self.alternativeKeyCount + 1)
+            .map(\.key)
+            .filter { $0 != result.key }
+            .prefix(Self.alternativeKeyCount)
+            .map { $0 }
+    }
+
+    init(chordPlayer: ChordSequencePlaying = ChordSequencePlayer(), defaults: UserDefaults = .standard) {
         self.chordPlayer = chordPlayer
+        self.defaults = defaults
+        let saved = defaults.stringArray(forKey: Self.chordsKey) ?? []
+        self.chords = saved.compactMap(Chord.parse)
+    }
+
+    /// Replaces the sequence, e.g. with chords sent over from Transcribe.
+    func loadChords(_ newChords: [Chord]) {
+        stopPlayback()
+        chords = newChords
+        selectedRoot = nil
+        selectedQuality = .major
     }
 
     func addChord() {

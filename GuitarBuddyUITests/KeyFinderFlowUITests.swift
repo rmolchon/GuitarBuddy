@@ -3,6 +3,8 @@ import XCTest
 @MainActor
 final class KeyFinderFlowUITests: XCTestCase {
     private func openKeyFinder(_ app: XCUIApplication) {
+        // The progression persists between launches; start every test from an empty one.
+        app.launchArguments += ["-keyFinderChords", "()"]
         app.launch()
         app.tabBars.buttons["Key Finder"].tap()
     }

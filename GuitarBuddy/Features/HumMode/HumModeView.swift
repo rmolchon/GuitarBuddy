@@ -22,10 +22,19 @@ struct HumModeView: View {
 
             HumNoteHistoryView(notes: viewModel.notes)
 
+            if let key = viewModel.likelyKey {
+                Text("Likely key: \(key.name)")
+                    .font(.headline)
+                    .accessibilityIdentifier("humLikelyKey")
+            }
+
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                AudioErrorView(
+                    message: errorMessage,
+                    recovery: viewModel.errorRecovery ?? .retry,
+                    actionIdentifier: "humErrorAction",
+                    retry: viewModel.retry
+                )
             }
 
             if !viewModel.notes.isEmpty {
@@ -39,6 +48,8 @@ struct HumModeView: View {
         .padding()
         .navigationTitle("Hum Mode")
         .onDisappear { viewModel.stop() }
+        .retryOnReturnFromSettings(recovery: viewModel.errorRecovery, retry: viewModel.retry)
+        .keepsScreenAwake(while: viewModel.isListening, holder: "humMode")
         .onChange(of: viewModel.notes.count) { oldCount, newCount in
             guard newCount > oldCount, let latest = viewModel.notes.last else { return }
             AccessibilityNotification.Announcement(Self.announcement(for: latest)).post()
