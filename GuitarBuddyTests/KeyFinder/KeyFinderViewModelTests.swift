@@ -4,15 +4,16 @@ import XCTest
 @MainActor
 final class KeyFinderViewModelTests: XCTestCase {
     /// A throwaway suite per test instance so persistence tests never touch real preferences.
-    private let suiteName = "KeyFinderViewModelTests-\(UUID().uuidString)"
+    private nonisolated let suiteName = "KeyFinderViewModelTests-\(UUID().uuidString)"
     private lazy var defaults: UserDefaults = {
         let suite = UserDefaults(suiteName: suiteName) ?? .standard
         suite.removePersistentDomain(forName: suiteName)
         return suite
     }()
 
+    // Swift 6.1 treats this override as nonisolated, so it touches only the nonisolated suite name.
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        UserDefaults().removePersistentDomain(forName: suiteName)
         super.tearDown()
     }
 
